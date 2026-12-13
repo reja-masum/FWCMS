@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FIT Card</title>
+<style>
+  :root{--bg:#f7f8fa;--card:#fff;--text:#17202e;--muted:#667085;--line:#e3e7ee;--accent:#1f5fbf;color-scheme:light dark}
+  @media (prefers-color-scheme:dark){:root{--bg:#121722;--card:#1a2130;--text:#e8ecf3;--muted:#98a3b6;--line:#2a3346;--accent:#7fadf5}}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,"Noto Sans Bengali",sans-serif}
+  main{max-width:640px;margin:0 auto;padding:56px 16px}
+  h1{font-size:1.5rem;margin:0 0 16px}
+  input{width:100%;padding:14px 16px;font:inherit;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:10px}
+  input:focus{outline:2px solid var(--accent);border-color:transparent}
+  #status{color:var(--muted);font-size:.875rem;margin:12px 2px}
+  ul{list-style:none;margin:0;padding:0}
+  li{display:flex;gap:12px;align-items:center;padding:14px 2px;border-bottom:1px solid var(--line)}
+  .info{flex:1;min-width:0}
+  .name{overflow-wrap:anywhere}
+  .meta{color:var(--muted);font-size:.8rem}
+  a{color:var(--accent);text-decoration:none;font-size:.9rem;padding:6px 4px}
+  a:hover{text-decoration:underline}
+  form{display:flex;gap:8px}
+  input{flex:1;min-width:0;text-transform:uppercase}
+  input::placeholder{text-transform:none}
+  button{padding:0 20px;font:inherit;border:0;border-radius:10px;background:var(--accent);color:var(--bg);cursor:pointer}
+  button:disabled{opacity:.6}
+  #result a{display:inline-block;margin-right:16px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Get Your Fit Card</h1>
+  <form id="form">
+    <input id="q" placeholder="পাসপোর্ট নম্বর লিখুন" aria-label="Passport Number" autocomplete="off" required>
+    <button id="btn">Search</button>
+  </form>
+  <div id="status" role="status">আপনার সম্পূর্ণ পাসপোর্ট নম্বর দিন।</div>
+  <div id="result"></div>
+</main>
+<script>
+  // Apps Script Web App এর /exec লিংক এখানে বসান
+  const API_URL = 'PASTE_WEB_APP_URL_HERE';
+
+  const form = document.getElementById('form');
+  const q = document.getElementById('q');
+  const btn = document.getElementById('btn');
+  const status = document.getElementById('status');
+  const result = document.getElementById('result');
+  const messages = {
+    invalid: 'পাসপোর্ট নম্বরটি সঠিক নয়। যেমন: A01234567',
+    notfound: 'এই পাসপোর্ট নম্বরে কোনো FIT Card পাওয়া যায়নি।',
+    busy: 'এখন অনেক বেশি চেষ্টা হচ্ছে। ১০ মিনিট পর আবার চেষ্টা করুন।'
+  };
+  let url = '';
+
+  function link(text, file) {
+    const a = document.createElement('a');
+    a.textContent = text;
+    a.href = url;
+    if (file) a.download = file; else a.target = '_blank';
+    return a;
+  }
+
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    result.replaceChildren();
+    if (url) URL.revokeObjectURL(url);
+    btn.disabled = true;
+    status.textContent = 'খোঁজা হচ্ছে…';
+    try {
+      const res = await fetch(API_URL, { method: 'POST', body: q.value.replace(/\s/g, '') });
+      const data = await res.json();
+      if (data.status !== 'ok') {
+        status.textContent = messages[data.status];
+      } else {
+        const bytes = Uint8Array.from(atob(data.data), c => c.charCodeAt(0));
+        url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+        status.textContent = 'FIT Card পাওয়া গেছে: ' + data.passport;
+        result.append(link('View'), link('Download', data.passport + '.pdf'));
+      }
+    } catch (err) {
+      status.textContent = 'লোড করা যায়নি। ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।';
+    }
+    btn.disabled = false;
+  });
+</script>
+</body>
+</html>
